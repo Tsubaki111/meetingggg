@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MeetingPilot - 智能会议助手</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary: #6366F1; --primary-light: #818CF8; --primary-dark: #4F46E5;
+      --secondary: #F59E0B; --success: #10B981; --danger: #EF4444;
+      --bg: #FAFAFA; --surface: #FFFFFF; --border: #E5E7EB;
+      --text-primary: #1F2937; --text-secondary: #6B7280; --text-muted: #9CA3AF;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+      --shadow-lg: 0 4px 6px rgba(0,0,0,0.1), 0 2px 4px rgba(0,0,0,0.06);
+      --radius: 8px; --radius-sm: 6px;
+      --transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text-primary); line-height: 1.6; min-height: 100vh; padding-bottom: 80px; }
+
+    .header { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; z-index: 100; }
+    .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; color: var(--primary); }
+    .logo svg { width: 24px; height: 24px; }
+    .header-title { font-size: 16px; font-weight: 600; position: absolute; left: 50%; transform: translateX(-50%); }
+    .header-actions { display: flex; gap: 8px; }
+
+    .icon-btn { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: none; background: transparent; color: var(--text-secondary); border-radius: var(--radius-sm); cursor: pointer; transition: all var(--transition); }
+    .icon-btn:hover { background: rgba(99, 102, 241, 0.1); color: var(--primary); }
+
+    .main { padding-top: 56px; max-width: 480px; margin: 0 auto; }
+
+    .view { display: none; animation: fadeIn 300ms ease-out; }
+    .view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 64px; background: var(--surface); border-top: 1px solid var(--border); display: flex; z-index: 100; }
+    .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: none; background: transparent; color: var(--text-muted); font-size: 12px; cursor: pointer; transition: all var(--transition); }
+    .nav-item.active { color: var(--primary); }
+    .nav-item svg { width: 24px; height: 24px; }
+
+    .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 16px; overflow: hidden; }
+    .card-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .card-title { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .card-title svg { color: var(--primary); }
+    .card-content { padding: 16px; }
+
+    .meeting-list { padding: 16px; }
+    .meeting-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 12px; padding: 16px; cursor: pointer; transition: all var(--transition); }
+    .meeting-card:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+    .meeting-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .meeting-card-title { font-weight: 600; font-size: 15px; }
+    .meeting-card-time { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+    .meeting-card-status { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500; }
+    .status-pending { background: rgba(245, 158, 11, 0.1); color: var(--secondary); }
+    .status-done { background: rgba(16, 185, 129, 0.1); color: var(--success); }
+    .meeting-card-meta { display: flex; gap: 12px; font-size: 13px; color: var(--text-secondary); }
+    .meeting-card-meta span { display: flex; align-items: center; gap: 4px; }
+
+    .fab { position: fixed; bottom: 80px; right: 16px; width: 56px; height: 56px; background: var(--primary); color: white; border: none; border-radius: 50%; box-shadow: var(--shadow-lg); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all var(--transition); z-index: 50; }
+    .fab:hover { background: var(--primary-light); transform: scale(1.05); }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group:last-child { margin-bottom: 0; }
+    .form-label { display: block; font-size: 13px; font-weight: 500; color: var(--text-secondary); margin-bottom: 6px; }
+    .form-input, .form-textarea, .form-select { width: 100%; padding: 10px 12px; font-size: 14px; font-family: inherit; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-primary); transition: all var(--transition); }
+    .form-input:focus, .form-textarea:focus, .form-select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1); }
+    .form-textarea { resize: vertical; min-height: 80px; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 16px; font-size: 14px; font-weight: 500; font-family: inherit; border: none; border-radius: var(--radius-sm); cursor: pointer; transition: all var(--transition); }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-light); }
+    .btn-secondary { background: var(--bg); color: var(--text-primary); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--border); }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-group { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+    .upload-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 24px; text-align: center; cursor: pointer; transition: all var(--transition); background: var(--bg); }
+    .upload-zone:hover, .upload-zone.dragover { border-color: var(--primary); background: rgba(99, 102, 241, 0.03); }
+    .upload-zone.dragover { border-style: solid; }
+    .upload-icon { width: 40px; height: 40px; margin: 0 auto 12px; color: var(--text-muted); }
+    .upload-text { font-size: 14px; color: var(--text-secondary); }
+    .upload-text strong { color: var(--primary); }
+    .upload-hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .upload-input { display: none; }
+
+    .file-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .file-item { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--bg); border-radius: var(--radius-sm); font-size: 12px; }
+    .file-item svg { color: var(--primary); flex-shrink: 0; }
+    .file-item-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-item-remove { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 2px; border-radius: 50%; }
+    .file-item-remove:hover { background: var(--danger); color: white; }
+
+    .tab-group { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: var(--radius-sm); margin-bottom: 16px; }
+    .tab-btn { flex: 1; padding: 8px 12px; font-size: 13px; font-weight: 500; border: none; background: transparent; color: var(--text-secondary); border-radius: 4px; cursor: pointer; transition: all var(--transition); }
+    .tab-btn.active { background: var(--surface); color: var(--primary); box-shadow: var(--shadow); }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .result-section { margin-top: 16px; }
+    .result-card { background: linear-gradient(135deg, rgba(99, 102, 241, 0.03) 0%, rgba(99, 102, 241, 0.08) 100%); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+    .result-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .result-card-title { font-size: 14px; font-weight: 600; color: var(--primary); display: flex; align-items: center; gap: 6px; }
+
+    .agenda-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .agenda-item:last-child { border-bottom: none; }
+    .agenda-number { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; background: var(--primary); color: white; font-size: 12px; font-weight: 600; border-radius: 50%; flex-shrink: 0; }
+    .agenda-content { flex: 1; }
+    .agenda-title { font-weight: 600; font-size: 14px; margin-bottom: 2px; }
+    .agenda-meta { font-size: 12px; color: var(--text-secondary); display: flex; gap: 12px; }
+    .agenda-meta span { display: flex; align-items: center; gap: 4px; }
+
+    .summary-section { margin-top: 16px; }
+    .summary-section h4 { font-size: 13px; font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+    .summary-list { list-style: none; }
+    .summary-list li { position: relative; padding-left: 16px; margin-bottom: 6px; font-size: 13px; color: var(--text-secondary); }
+    .summary-list li::before { content: ''; position: absolute; left: 0; top: 6px; width: 5px; height: 5px; background: var(--primary); border-radius: 50%; }
+
+    .todo-list { display: flex; flex-direction: column; gap: 8px; }
+    .todo-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px; background: var(--bg); border-radius: var(--radius-sm); border-left: 3px solid var(--primary); transition: all var(--transition); }
+    .todo-item.priority-high { border-left-color: var(--danger); }
+    .todo-item.priority-medium { border-left-color: var(--secondary); }
+    .todo-item.priority-low { border-left-color: var(--success); }
+    .todo-item.completed { opacity: 0.6; }
+    .todo-item.completed .todo-text { text-decoration: line-through; color: var(--text-muted); }
+    .todo-checkbox { width: 18px; height: 18px; border: 2px solid var(--border); border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all var(--transition); }
+    .todo-checkbox:hover { border-color: var(--primary); }
+    .todo-checkbox.checked { background: var(--success); border-color: var(--success); color: white; }
+    .todo-content { flex: 1; min-width: 0; }
+    .todo-text { font-size: 14px; margin-bottom: 4px; }
+    .todo-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: var(--text-muted); }
+    .todo-meta-item { display: flex; align-items: center; gap: 3px; }
+    .priority-badge { padding: 1px 6px; border-radius: 8px; font-size: 10px; font-weight: 500; }
+    .priority-badge.high { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
+    .priority-badge.medium { background: rgba(245, 158, 11, 0.1); color: var(--secondary); }
+    .priority-badge.low { background: rgba(16, 185, 129, 0.1); color: var(--success); }
+    .todo-actions { display: flex; gap: 4px; opacity: 0; transition: opacity var(--transition); }
+    .todo-item:hover .todo-actions { opacity: 1; }
+
+    .ai-thinking { display: flex; align-items: center; gap: 10px; padding: 16px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(99, 102, 241, 0.1) 100%); border-radius: var(--radius); margin: 16px 0; }
+    .ai-dots { display: flex; gap: 3px; }
+    .ai-dot { width: 6px; height: 6px; background: var(--primary); border-radius: 50%; animation: pulse 1.4s ease-in-out infinite; }
+    .ai-dot:nth-child(2) { animation-delay: 0.2s; }
+    .ai-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; } 40% { transform: scale(1); opacity: 1; } }
+    .ai-text { font-size: 13px; color: var(--text-secondary); }
+
+    .timestamp-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .timestamp-item:last-child { border-bottom: none; }
+    .timestamp-time { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--primary); background: rgba(99, 102, 241, 0.1); padding: 2px 6px; border-radius: 4px; flex-shrink: 0; }
+    .timestamp-desc { color: var(--text-secondary); }
+
+    .empty-state { text-align: center; padding: 40px 20px; }
+    .empty-state svg { width: 64px; height: 64px; color: var(--text-muted); margin-bottom: 16px; }
+    .empty-state h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .empty-state p { font-size: 13px; color: var(--text-secondary); }
+
+    .toast-container { position: fixed; bottom: 80px; right: 16px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
+    .toast { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); border-left: 3px solid var(--primary); font-size: 13px; animation: slideIn 250ms ease-out; }
+    .toast.success { border-left-color: var(--success); }
+    .toast.error { border-left-color: var(--danger); }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 300; padding: 16px; }
+    .modal-overlay.hidden { display: none; }
+    .modal { background: var(--surface); border-radius: var(--radius); width: 100%; max-width: 400px; max-height: 90vh; overflow-y: auto; animation: modalIn 250ms ease-out; }
+    @keyframes modalIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    .modal-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .modal-title { font-size: 16px; font-weight: 600; }
+    .modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; }
+    .modal-body { padding: 16px; }
+    .modal-footer { padding: 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+
+    .calendar { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+    .calendar-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--bg); }
+    .calendar-title { font-weight: 600; font-size: 14px; }
+    .calendar-nav { display: flex; gap: 8px; }
+    .calendar-nav button { background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 4px; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+    .calendar-weekday { text-align: center; font-size: 11px; font-weight: 500; color: var(--text-muted); padding: 8px 0; }
+    .calendar-day { text-align: center; padding: 8px 4px; font-size: 13px; cursor: pointer; border-radius: 50%; transition: all var(--transition); }
+    .calendar-day:hover { background: var(--bg); }
+    .calendar-day.today { background: rgba(99, 102, 241, 0.1); color: var(--primary); font-weight: 600; }
+    .calendar-day.selected { background: var(--primary); color: white; }
+    .calendar-day.other-month { color: var(--text-muted); }
+    .calendar-day.has-event::after { content: ''; display: block; width: 4px; height: 4px; background: var(--secondary); border-radius: 50%; margin: 2px auto 0; }
+
+    .meeting-detail-header { padding: 16px; background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: white; }
+    .meeting-detail-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .meeting-detail-meta { font-size: 13px; opacity: 0.9; display: flex; flex-direction: column; gap: 4px; }
+    .meeting-detail-meta span { display: flex; align-items: center; gap: 6px; }
+
+    .action-sheet { position: fixed; bottom: 64px; left: 0; right: 0; background: var(--surface); border-radius: var(--radius) var(--radius) 0 0; box-shadow: 0 -4px 20px rgba(0,0,0,0.15); z-index: 200; transform: translateY(100%); transition: transform 300ms ease-out; }
+    .action-sheet.show { transform: translateY(0); }
+    .action-sheet.hidden { display: none; }
+    .action-sheet-header { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 500; color: var(--text-secondary); text-align: center; }
+    .action-sheet-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: none; background: none; width: 100%; text-align: left; font-size: 14px; cursor: pointer; transition: background var(--transition); }
+    .action-sheet-item:hover { background: var(--bg); }
+    .action-sheet-item svg { color: var(--text-secondary); }
+    .action-sheet-item.danger { color: var(--danger); }
+    .action-sheet-item.danger svg { color: var(--danger); }
+
+    .filter-tabs { display: flex; gap: 8px; padding: 12px 16px; overflow-x: auto; }
+    .filter-tab { padding: 6px 12px; font-size: 13px; font-weight: 500; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); color: var(--text-secondary); cursor: pointer; white-space: nowrap; transition: all var(--transition); }
+    .filter-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--bg); border-radius: 20px; font-size: 12px; }
+    .chip svg { width: 12px; height: 12px; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="logo">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15.6 11.6L22 7v10l-6.4-4.5v-1z"/><rect width="14" height="12" x="2" y="6" rx="2"/></svg>
+      MeetingPilot
+    </div>
+    <span class="header-title" id="header-title">会议列表</span>
+    <div class="header-actions">
+      <button class="icon-btn" id="btn-settings" onclick="openSettings()"><i data-lucide="settings" width="20" height="20"></i></button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section id="meetings-view" class="view active">
+      <div class="filter-tabs" id="filter-tabs">
+        <button class="filter-tab active" data-filter="all">全部</button>
+        <button class="filter-tab" data-filter="pending">待开始</button>
+        <button class="filter-tab" data-filter="done">已完成</button>
+      </div>
+      <div id="meeting-list" class="meeting-list"></div>
+    </section>
+
+    <section id="meeting-create-view" class="view">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title"><i data-lucide="plus-circle" width="18" height="18"></i> 新建会议</h2>
+        </div>
+        <div class="card-content">
+          <div class="form-group">
+            <label class="form-label">会议标题 *</label>
+            <input type="text" class="form-input" id="create-title" placeholder="例如：Q2产品规划评审">
+          </div>
+          <div class="form-group">
+            <label class="form-label">开始时间 *</label>
+            <input type="datetime-local" class="form-input" id="create-time">
+          </div>
+          <div class="form-group">
+            <label class="form-label">参会人员</label>
+            <input type="text" class="form-input" id="create-attendees" placeholder="输入姓名，用逗号分隔">
+          </div>
+          <div class="form-group">
+            <label class="form-label">会议目标 / 议程</label>
+            <textarea class="form-textarea" id="create-agenda" placeholder="简要描述会议目标和讨论议题..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">背景资料</label>
+            <div class="upload-zone" id="create-upload-zone">
+              <input type="file" class="upload-input" id="create-upload-input" multiple accept=".jpg,.jpeg,.png,.pdf,.txt,.md">
+              <i data-lucide="upload-cloud" class="upload-icon"></i>
+              <p class="upload-text"><strong>点击上传</strong> 或拖拽文件</p>
+              <p class="upload-hint">支持图片、PDF、TXT、MD</p>
+            </div>
+            <div class="file-list" id="create-file-list"></div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-primary" onclick="createMeeting()"><i data-lucide="check" width="16" height="16"></i> 创建会议</button>
+            <button class="btn btn-secondary" onclick="showView('meetings-view')"><i data-lucide="x" width="16" height="16"></i> 取消</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="meeting-detail-view" class="view">
+      <div class="meeting-detail-header">
+        <div class="meeting-detail-title" id="detail-title">会议标题</div>
+        <div class="meeting-detail-meta">
+          <span><i data-lucide="calendar" width="14" height="14"></i> <span id="detail-time"></span></span>
+          <span><i data-lucide="users" width="14" height="14"></i> <span id="detail-attendees"></span></span>
+        </div>
+      </div>
+      <div style="padding: 16px;">
+        <div class="tab-group">
+          <button class="tab-btn active" data-tab="detail-pre">会前准备</button>
+          <button class="tab-btn" data-tab="detail-post">会后复盘</button>
+        </div>
+        <div class="tab-content active" id="detail-pre">
+          <div class="card">
+            <div class="card-header"><h3 class="card-title"><i data-lucide="file-text" width="16" height="16"></i> 会议目标</h3></div>
+            <div class="card-content" id="detail-goal"></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3 class="card-title"><i data-lucide="calendar-plus" width="16" height="16"></i> 日历邀请</h3></div>
+            <div class="card-content">
+              <button class="btn btn-secondary btn-sm" onclick="addToCalendar()"><i data-lucide="calendar" width="14" height="14"></i> 添加到日历</button>
+              <button class="btn btn-secondary btn-sm" onclick="sendEmailReminder()"><i data-lucide="mail" width="14" height="14"></i> 发送邮件提醒</button>
+            </div>
+          </div>
+          <div class="card" id="detail-files-card" style="display:none;">
+            <div class="card-header"><h3 class="card-title"><i data-lucide="paperclip" width="16" height="16"></i> 背景资料</h3></div>
+            <div class="card-content" id="detail-files"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i data-lucide="list-checks" width="16" height="16"></i> 生成的议程</h3>
+              <button class="btn btn-sm btn-secondary" id="btn-generate-agenda" onclick="generateAgendaForMeeting()"><i data-lucide="sparkles" width="14" height="14"></i> 生成议程</button>
+            </div>
+            <div class="card-content" id="detail-agenda"></div>
+          </div>
+        </div>
+        <div class="tab-content" id="detail-post">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i data-lucide="file-input" width="16" height="16"></i> 会议内容</h3>
+            </div>
+            <div class="card-content">
+              <div class="tab-group">
+                <button class="tab-btn active" data-tab="post-upload">上传文件</button>
+                <button class="tab-btn" data-tab="post-paste">粘贴文本</button>
+              </div>
+              <div class="tab-content active" id="post-upload">
+                <div class="upload-zone" id="post-upload-zone" style="padding: 20px;">
+                  <input type="file" class="upload-input" id="post-upload-input" accept=".mp3,.wav,.m4a,.txt,.md,.pdf">
+                  <i data-lucide="upload-cloud" class="upload-icon"></i>
+                  <p class="upload-text"><strong>点击上传</strong> 音频或文档</p>
+                  <p class="upload-hint">支持 MP3、WAV、M4A、TXT、MD</p>
+                </div>
+                <div class="file-list" id="post-file-list"></div>
+              </div>
+              <div class="tab-content" id="post-paste">
+                <textarea class="form-textarea" id="post-text" style="min-height: 120px;" placeholder="粘贴会议录音转文本或手动整理的纪要..."></textarea>
+              </div>
+              <button class="btn btn-primary" style="margin-top: 12px;" onclick="analyzeMeeting()"><i data-lucide="sparkles" width="16" height="16"></i> AI 智能分析</button>
+            </div>
+          </div>
+          <div id="post-result" style="display:none;">
+            <div class="result-card">
+              <div class="result-card-header">
+                <h3 class="result-card-title"><i data-lucide="file-text" width="16" height="16"></i> 会议纪要</h3>
+                <button class="btn btn-sm btn-secondary" onclick="copySummary()"><i data-lucide="copy" width="14" height="14"></i> 复制</button>
+              </div>
+              <div id="detail-summary"></div>
+            </div>
+            <div class="result-card" style="background: linear-gradient(135deg, rgba(245,158,11,0.03), rgba(245,158,11,0.08)); border-color: rgba(245,158,11,0.2);">
+              <div class="result-card-header">
+                <h3 class="result-card-title" style="color: var(--secondary);"><i data-lucide="check-square" width="16" height="16"></i> 待办清单</h3>
+                <button class="btn btn-sm btn-secondary" onclick="exportTodos()"><i data-lucide="download" width="14" height="14"></i> 导出</button>
+              </div>
+              <div id="detail-todos" class="todo-list"></div>
+              <button class="btn btn-sm btn-secondary" style="margin-top: 12px;" onclick="addTodoToMeeting()"><i data-lucide="plus" width="14" height="14"></i> 添加待办</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="todo-view" class="view">
+      <div style="padding: 16px;">
+        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+          <button class="btn btn-sm filter-tab active" data-todo-view="list" id="btn-todo-list"><i data-lucide="list" width="14" height="14"></i> 列表</button>
+          <button class="btn btn-sm filter-tab" data-todo-view="calendar" id="btn-todo-calendar"><i data-lucide="calendar" width="14" height="14"></i> 日历</button>
+        </div>
+        <div id="todo-list-view">
+          <div class="filter-tabs" style="padding: 0; margin-bottom: 12px;">
+            <button class="filter-tab active" data-todo-filter="all">全部</button>
+            <button class="filter-tab" data-todo-filter="pending">待完成</button>
+            <button class="filter-tab" data-todo-filter="done">已完成</button>
+          </div>
+          <div id="global-todo-list" class="todo-list"></div>
+        </div>
+        <div id="todo-calendar-view" style="display:none;">
+          <div class="calendar">
+            <div class="calendar-header">
+              <span class="calendar-title" id="calendar-title"></span>
+              <div class="calendar-nav">
+                <button onclick="changeMonth(-1)"><i data-lucide="chevron-left" width="18" height="18"></i></button>
+                <button onclick="changeMonth(1)"><i data-lucide="chevron-right" width="18" height="18"></i></button>
+              </div>
+            </div>
+            <div class="calendar-grid" id="calendar-grid"></div>
+          </div>
+          <div id="calendar-todo-list" class="todo-list" style="margin-top: 16px;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <button class="fab" id="fab" onclick="handleFab()"><i data-lucide="plus" width="24" height="24"></i></button>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-view="meetings-view"><i data-lucide="calendar" width="24" height="24"></i><span>会议</span></button>
+    <button class="nav-item" data-view="todo-view"><i data-lucide="check-square" width="24" height="24"></i><span>待办</span></button>
+  </nav>
+
+  <div class="action-sheet hidden" id="action-sheet">
+    <div class="action-sheet-header">选择操作</div>
+    <button class="action-sheet-item" onclick="hideActionSheet()"><i data-lucide="x" width="20" height="20"></i> 取消</button>
+  </div>
+
+  <div class="modal-overlay hidden" id="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title" id="modal-title">标题</span>
+        <button class="modal-close" onclick="closeModal()"><i data-lucide="x" width="20" height="20"></i></button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+<script>
+lucide.createIcons();
+
+let state = {
+  meetings: [],
+  todos: [],
+  currentMeetingId: null,
+  currentView: 'meetings-view',
+  todoFilter: 'all',
+  meetingFilter: 'all',
+  calendarDate: new Date(),
+  createFiles: [],
+  postFiles: []
+};
+
+const NLP = {
+  stopWords: new Set(['的', '了', '是', '在', '和', '与', '或', '以及', '等', '对', '于', '上', '下', '中', '这', '那', '有', '没有', '我们', '你们', '他们', '大家', '需要', '应该', '可以', '会', '能', '要', '将', '把', '被', '让', '给', '向', '到', '从', '为', '因为', '所以', '但是', '如果', '虽然', '然后', '而且', '或者', '还是', '只是', '就是', '不是', '也', '都', '还', '又', '再', '已', '已经', '正在', '将要', '曾', '曾经', '刚', '刚刚', '才']),
+  keywords: new Set(['规划', '计划', '方案', '设计', '开发', '测试', '上线', '发布', '产品', '项目', '功能', '需求', '用户', '客户', '市场', '竞争', '分析', '评审', '讨论', '确认', '决策', '目标', '问题', '风险', '成本', '资源', '团队', '进度', '质量', '技术', '架构', '数据', '安全', '性能', '优化', '改进', '维护', '支持', '培训', '文档', '会议', '周会', '月会', '复盘', '总结', '汇报']),
+  actionVerbs: ['完成', '提交', '制定', '准备', '安排', '组织', '协调', '跟进', '确认', '审核', '审批', '发布', '上线', '开发', '设计', '规划', '分析', '调研', '评估', '优化', '改进', '解决', '处理', '落实', '执行', '推进', '通知', '发送', '整理', '更新', '维护', '支持', '对接', '联调', '集成', '测试', '验证', '检查', 'review', '对齐', '同步', '评审', '沟通', '汇报', '演示', '展示', '介绍', '说明', '讲解'],
+  names: ['张', '王', '李', '刘', '陈', '杨', '赵', '黄', '周', '吴', '徐', '孙', '胡', '朱', '高', '林', '何', '郭', '马', '罗', '梁', '宋', '郑', '谢', '韩', '唐', '冯', '于', '董', '萧', '程', '曹', '袁', '邓', '许', '傅', '沈', '曾', '彭', '吕', '苏', '卢', '蒋', '蔡', '贾', '丁', '魏', '薛', '叶', '阎', '余', '潘', '杜', '戴', '夏', '钟', '汪', '田', '任', '姜', '范', '方', '石', '姚', '谭', '廖', '邹', '熊', '金', '陆', '郝', '孔', '白', '崔', '康', '毛', '邱', '秦', '江', '史', '顾', '侯', '邵', '孟', '龙', '万', '段', '漕', '钱', '汤', '尹', '黎', '易', '常', '武', '乔', '贺', '赖', '龚', '文'],
+  priorityHigh: ['紧急', '重要', '立即', '马上', '尽快', '优先', '最高', 'critical', 'urgent', 'important', 'asap'],
+  priorityMedium: ['需要', '应该', '最好', '建议', '考虑', '看看', '跟进', '关注'],
+  priorityLow: ['可以', '可能', '也许', '待定', '后续', '将来', '如果', '条件'],
+
+  tokenize(text) {
+    const words = [];
+    const pattern = /[\u4e00-\u9fa5]+|[a-zA-Z]+/g;
+    let match;
+    while ((match = pattern.exec(text)) !== null) words.push(match[0].toLowerCase());
+    return words;
+  },
+
+  extractKeywords(text, topN = 10) {
+    const words = this.tokenize(text);
+    const freq = {};
+    words.forEach(word => {
+      if (word.length > 1 && !this.stopWords.has(word) && !/^\d+$/.test(word)) freq[word] = (freq[word] || 0) + 1;
+    });
+    return Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, topN).map(([w]) => w);
+  },
+
+  extractNames(text) {
+    const names = [];
+    this.names.forEach(surname => {
+      const pattern = new RegExp(`${surname}[\\u4e00-\\u9fa5]{0,2}`, 'g');
+      let match;
+      while ((match = pattern.exec(text)) !== null) {
+        if (match[0].length >= 2) names.push(match[0]);
+      }
+    });
+    return [...new Set(names)].slice(0, 5);
+  },
+
+  extractDates(text) {
+    const dates = [];
+    const patterns = [/\d{1,2}月\d{1,2}日/g, /\d{4}[-/]\d{1,2}[-/]\d{1,2}/g, /下[一二三四五六日]天?|[今明后]天/g, /周[一二三四五六日]/g];
+    patterns.forEach(p => { let m; while ((m = p.exec(text)) !== null) dates.push(m[0]); });
+    return [...new Set(dates)].slice(0, 5);
+  },
+
+  extractActionItems(text) {
+    const sentences = text.split(/[。！？；\n]/).filter(s => s.trim().length > 5);
+    const actions = [];
+    sentences.forEach(sentence => {
+      const lower = sentence.toLowerCase();
+      this.actionVerbs.forEach(verb => {
+        if (lower.includes(verb)) {
+          const clean = sentence.replace(/[^\u4e00-\u9fa5a-zA-Z0-9\s,，、.]/g, '').trim();
+          if (clean.length > 5 && clean.length < 150) {
+            const names = this.extractNames(sentence);
+            const dates = this.extractDates(sentence);
+            actions.push({
+              text: clean,
+              verb,
+              owner: names[0] || null,
+              deadline: dates[0] || null,
+              priority: this.classifyPriority(sentence)
+            });
+          }
+        }
+      });
+    });
+    return actions.slice(0, 8);
+  },
+
+  classifyPriority(text) {
+    const lower = text.toLowerCase();
+    for (const k of this.priorityHigh) if (lower.includes(k)) return 'high';
+    for (const k of this.priorityMedium) if (lower.includes(k)) return 'medium';
+    for (const k of this.priorityLow) if (lower.includes(k)) return 'low';
+    return 'medium';
+  },
+
+  detectTopics(text) {
+    const topics = [];
+    const tk = {
+      '产品规划': ['产品', '规划', '路线图', 'roadmap', '版本', '迭代'],
+      '技术开发': ['开发', '技术', '架构', '代码', '系统', '接口', 'api'],
+      '项目管理': ['项目', '进度', '里程碑', '排期', 'deadline', '任务'],
+      '团队协作': ['团队', '协作', '沟通', '对齐', '同步'],
+      '市场分析': ['市场', '竞争', '竞品', '用户', '调研'],
+      '运营维护': ['运营', '维护', '监控', 'bug']
+    };
+    Object.entries(tk).forEach(([topic, kws]) => {
+      kws.forEach(kw => { if (text.toLowerCase().includes(kw) && !topics.includes(topic)) topics.push(topic); });
+    });
+    return topics.length ? topics : ['通用讨论'];
+  },
+
+  extractDecisions(text) {
+    const decisions = [];
+    const patterns = [/决定[：:](.*?)[。\n]/g, /达成一致[：:](.*?)[。\n]/g, /确认[：:](.*?)[。\n]/g, /通过[：:](.*?)[。\n]/g];
+    patterns.forEach(p => { let m; while ((m = p.exec(text)) !== null) { if (m[1] && m[1].trim().length > 2) decisions.push(m[1].trim()); } });
+    return decisions.slice(0, 5);
+  },
+
+  summarizeText(text, maxSentences = 4) {
+    const sentences = text.split(/[。！？；\n]/).filter(s => s.trim().length > 10);
+    if (sentences.length <= maxSentences) return sentences;
+    return sentences.slice(0, maxSentences);
+  }
+};
+
+function loadState() {
+  const saved = localStorage.getItem('meetingpilot_state');
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    state.meetings = parsed.meetings || [];
+    state.todos = parsed.todos || [];
+  }
+}
+
+function saveState() {
+  localStorage.setItem('meetingpilot_state', JSON.stringify({
+    meetings: state.meetings,
+    todos: state.todos
+  }));
+}
+
+function showView(viewId) {
+  state.currentView = viewId;
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(viewId).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelector(`[data-view="${viewId}"]`)?.classList.add('active');
+
+  const titles = { 'meetings-view': '会议列表', 'meeting-create-view': '新建会议', 'meeting-detail-view': '会议详情', 'todo-view': '待办清单' };
+  document.getElementById('header-title').textContent = titles[viewId] || '';
+
+  const fab = document.getElementById('fab');
+  fab.style.display = viewId === 'meetings-view' || viewId === 'todo-view' ? 'flex' : 'none';
+
+  lucide.createIcons();
+}
+
+function handleFab() {
+  if (state.currentView === 'meetings-view') {
+    showView('meeting-create-view');
+  } else if (state.currentView === 'todo-view') {
+    openAddTodoModal();
+  }
+}
+
+document.querySelectorAll('.nav-item').forEach(nav => {
+  nav.addEventListener('click', () => {
+    const view = nav.dataset.view;
+    if (view) showView(view);
+  });
+});
+
+document.querySelectorAll('.filter-tab[data-filter]').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.filter-tab[data-filter]').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    state.meetingFilter = tab.dataset.filter;
+    renderMeetingList();
+  });
+});
+
+document.querySelectorAll('.filter-tab[data-todo-filter]').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.filter-tab[data-todo-filter]').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    state.todoFilter = tab.dataset.todoFilter;
+    renderGlobalTodoList();
+  });
+});
+
+document.querySelectorAll('.filter-tab[data-todo-view]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-tab[data-todo-view]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const view = btn.dataset.todoView;
+    document.getElementById('todo-list-view').style.display = view === 'list' ? 'block' : 'none';
+    document.getElementById('todo-calendar-view').style.display = view === 'calendar' ? 'block' : 'none';
+    if (view === 'calendar') renderCalendar();
+  });
+});
+
+function renderMeetingList() {
+  const list = document.getElementById('meeting-list');
+  let meetings = [...state.meetings].sort((a, b) => new Date(b.time) - new Date(a.time));
+
+  if (state.meetingFilter === 'pending') meetings = meetings.filter(m => !m.done);
+  else if (state.meetingFilter === 'done') meetings = meetings.filter(m => m.done);
+
+  if (meetings.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <i data-lucide="calendar-x" width="64" height="64"></i>
+        <h3>暂无会议</h3>
+        <p>点击右下角 + 按钮创建新会议</p>
+      </div>`;
+    lucide.createIcons();
+    return;
+  }
+
+  list.innerHTML = meetings.map(m => {
+    const d = new Date(m.time);
+    const dateStr = d.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const status = m.done ? '<span class="meeting-card-status status-done">已完成</span>' : '<span class="meeting-card-status status-pending">待开始</span>';
+    return `
+      <div class="meeting-card" onclick="openMeetingDetail('${m.id}')">
+        <div class="meeting-card-header">
+          <span class="meeting-card-title">${m.title}</span>
+          ${status}
+        </div>
+        <div class="meeting-card-time"><i data-lucide="clock" width="12" height="12"></i> ${dateStr}</div>
+        <div class="meeting-card-meta">
+          <span><i data-lucide="users" width="12" height="12"></i> ${m.attendees || '未指定'}</span>
+          ${m.todos ? `<span><i data-lucide="check-square" width="12" height="12"></i> ${m.todos.filter(t => t.completed).length}/${m.todos.length}</span>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+  lucide.createIcons();
+}
+
+function renderGlobalTodoList() {
+  const list = document.getElementById('global-todo-list');
+  let todos = [...state.todos].sort((a, b) => {
+    if (a.completed !== b.completed) return a.completed ? 1 : -1;
+    return new Date(a.deadline || '9999') - new Date(b.deadline || '9999');
+  });
+
+  if (state.todoFilter === 'pending') todos = todos.filter(t => !t.completed);
+  else if (state.todoFilter === 'done') todos = todos.filter(t => t.completed);
+
+  if (todos.length === 0) {
+    list.innerHTML = '<div class="empty-state"><i data-lucide="check-circle" width="48" height="48"></i><h3>暂无待办</h3><p>从会议生成的待办会显示在这里，也可以手动添加</p></div>';
+    lucide.createIcons();
+    return;
+  }
+
+  list.innerHTML = todos.map((t, i) => renderTodoItem(t, i, 'global')).join('');
+  lucide.createIcons();
+}
+
+function renderTodoItem(todo, index, source) {
+  const deadline = todo.deadline ? `<span class="todo-meta-item"><i data-lucide="calendar" width="10" height="10"></i> ${todo.deadline}</span>` : '';
+  const owner = todo.owner ? `<span class="todo-meta-item"><i data-lucide="user" width="10" height="10"></i> ${todo.owner}</span>` : '';
+  return `
+    <div class="todo-item priority-${todo.priority} ${todo.completed ? 'completed' : ''}" data-index="${index}">
+      <div class="todo-checkbox ${todo.completed ? 'checked' : ''}" onclick="toggleTodo('${source}', ${index})">
+        ${todo.completed ? '<i data-lucide="check" width="12" height="12"></i>' : ''}
+      </div>
+      <div class="todo-content">
+        <div class="todo-text">${todo.text}</div>
+        <div class="todo-meta">
+          ${deadline}
+          ${owner}
+          <span class="priority-badge ${todo.priority}">${todo.priority === 'high' ? '高' : todo.priority === 'low' ? '低' : '中'}</span>
+          ${todo.source ? `<span class="chip"><i data-lucide="link" width="10" height="10"></i> ${todo.source}</span>` : ''}
+        </div>
+      </div>
+      <div class="todo-actions">
+        <button class="icon-btn" onclick="editTodo('${source}', ${index})" title="编辑"><i data-lucide="pencil" width="14" height="14"></i></button>
+        <button class="icon-btn" onclick="deleteTodo('${source}', ${index})" title="删除"><i data-lucide="trash-2" width="14" height="14"></i></button>
+      </div>
+    </div>`;
+}
+
+function toggleTodo(source, index) {
+  if (source === 'global') {
+    state.todos[index].completed = !state.todos[index].completed;
+  } else if (source === 'meeting') {
+    const meeting = state.meetings.find(m => m.id === state.currentMeetingId);
+    if (meeting && meeting.todos) {
+      meeting.todos[index].completed = !meeting.todos[index].completed;
+      const todo = meeting.todos[index];
+      const globalIdx = state.todos.findIndex(t => t.id === todo.id);
+      if (globalIdx !== -1) state.todos[globalIdx].completed = todo.completed;
+    }
+  }
+  saveState();
+  renderGlobalTodoList();
+  if (state.currentMeetingId) renderMeetingTodos();
+}
+
+function deleteTodo(source, index) {
+  if (source === 'global') {
+    state.todos.splice(index, 1);
+  } else if (source === 'meeting') {
+    const meeting = state.meetings.find(m => m.id === state.currentMeetingId);
+    if (meeting && meeting.todos) {
+      const todo = meeting.todos[index];
+      state.todos = state.todos.filter(t => t.id !== todo.id);
+      meeting.todos.splice(index, 1);
+    }
+  }
+  saveState();
+  renderGlobalTodoList();
+  if (state.currentMeetingId) renderMeetingTodos();
+}
+
+function editTodo(source, index) {
+  let todo;
+  if (source === 'global') todo = state.todos[index];
+  else {
+    const meeting = state.meetings.find(m => m.id === state.currentMeetingId);
+    todo = meeting?.todos?.[index];
+  }
+  if (!todo) return;
+
+  const html = `
+    <div class="form-group">
+      <label class="form-label">待办内容</label>
+      <input type="text" class="form-input" id="edit-todo-text" value="${todo.text}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">负责人</label>
+      <input type="text" class="form-input" id="edit-todo-owner" value="${todo.owner || ''}" placeholder="输入姓名">
+    </div>
+    <div class="form-group">
+      <label class="form-label">截止时间</label>
+      <input type="date" class="form-input" id="edit-todo-deadline" value="${todo.deadline || ''}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">优先级</label>
+      <select class="form-select" id="edit-todo-priority">
+        <option value="high" ${todo.priority === 'high' ? 'selected' : ''}>高</option>
+        <option value="medium" ${todo.priority === 'medium' ? 'selected' : ''}>中</option>
+        <option value="low" ${todo.priority === 'low' ? 'selected' : ''}>低</option>
+      </select>
+    </div>`;
+
+  openModal('编辑待办', html, [
+    { text: '取消', action: closeModal },
+    { text: '保存', action: () => {
+      todo.text = document.getElementById('edit-todo-text').value;
+      todo.owner = document.getElementById('edit-todo-owner').value;
+      todo.deadline = document.getElementById('edit-todo-deadline').value;
+      todo.priority = document.getElementById('edit-todo-priority').value;
+      saveState();
+      renderGlobalTodoList();
+      if (state.currentMeetingId) renderMeetingTodos();
+      closeModal();
+    }, primary: true }
+  ]);
+}
+
+function openAddTodoModal() {
+  const html = `
+    <div class="form-group">
+      <label class="form-label">待办内容 *</label>
+      <input type="text" class="form-input" id="add-todo-text" placeholder="输入待办事项">
+    </div>
+    <div class="form-group">
+      <label class="form-label">负责人</label>
+      <input type="text" class="form-input" id="add-todo-owner" placeholder="输入姓名">
+    </div>
+    <div class="form-group">
+      <label class="form-label">截止时间</label>
+      <input type="date" class="form-input" id="add-todo-deadline">
+    </div>
+    <div class="form-group">
+      <label class="form-label">优先级</label>
+      <select class="form-select" id="add-todo-priority">
+        <option value="medium" selected>中</option>
+        <option value="high">高</option>
+        <option value="low">低</option>
+      </select>
+    </div>`;
+
+  openModal('添加待办', html, [
+    { text: '取消', action: closeModal },
+    { text: '添加', action: () => {
+      const text = document.getElementById('add-todo-text').value.trim();
+      if (!text) { showToast('请输入待办内容', 'error'); return; }
+      state.todos.push({
+        id: Date.now().toString(),
+        text,
+        owner: document.getElementById('add-todo-owner').value.trim(),
+        deadline: document.getElementById('add-todo-deadline').value,
+        priority: document.getElementById('add-todo-priority').value,
+        completed: false,
+        source: '手动添加',
+        createdAt: new Date().toISOString()
+      });
+      saveState();
+      renderGlobalTodoList();
+      closeModal();
+      showToast('已添加待办', 'success');
+    }, primary: true }
+  ]);
+}
+
+function addTodoToMeeting() {
+  const meeting = state.meetings.find(m => m.id === state.currentMeetingId);
+  if (!meeting) return;
+
+  const html = `
+    <div class="form-group">
+      <label class="form-label">待办内容 *</label>
+      <input type="text" class="form-input" id="add-meeting-todo-text" placeholder="输入待办事项">
+    </div>
+    <div class="form-group">
+      <label class="form-label">负责人</label>
+      <input type="text" class="form-input" id="add-meeting-todo-owner" placeholder="输入姓名" value="${meeting.attendees || ''}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">截止时间</label>
+      <input type="date" class="form-input" id="add-meeting-todo-deadline" value="${meeting.time ? meeting.time.split('T')[0] : ''}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">优先级</label>
+      <select class="form-select" id="add-meeting-todo-priority">
+        <option value="medium" selected>中</option>
+        <option value="high">高</option>
+        <option value="low">低</option>
+      </select>
+    </div>`;
+
+  openModal('添加待办', html, [
+    { text: '取消', action: closeModal },
+    { text: '添加', action: () => {
+      const text = document.getElementById('add-meeting-todo-text').value.trim();
+      if (!text) { showToast('请输入待办内容', 'error'); return; }
+      const todo = {
+        id: Date.now().toString(),
+        text,
+        owner: document.getElementById('add-meeting-todo-owner').value.trim(),
+        deadline: document.getElementById('add-meeting-todo-deadline').value,
+        priority: document.getElementById('add-meeting-todo-priority').value,
+        completed: false
+      };
+      if (!meeting.todos) meeting.todos = [];
+      meeting.todos.push(todo);
+      state.todos.push({ ...todo, source: meeting.title, createdAt: new Date().toISOString() });
+      saveState();
+      renderMeetingTodos();
+      renderGlobalTodoList();
+      closeModal();
+      showToast('已添加待办', 'success');
+    }, primary: true }
+  ]);
+}
+
+function renderCalendar() {
+  const grid = document.getElementById('calendar-grid');
+  const title = document.getElementById('calendar-title');
+  const d = state.calendarDate;
+  title.textContent = d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' });
+
+  const firstDay = new Date(d.getFullYear(), d.getMonth(), 1);
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+  const startDay = firstDay.getDay();
+  const today = new Date();
+
+  let html = ['日', '一', '二', '三', '四', '五', '六'].map(w => `<div class="calendar-weekday">${w}</div>`).join('');
+
+  for (let i = 0; i < startDay; i++) {
+    const prev = new Date(d.getFullYear(), d.getMonth(), -startDay + i + 1);
+    html += `<div class="calendar-day other-month">${prev.getDate()}</div>`;
+  }
+
+  for (let day = 1; day <= lastDay.getDate(); day++) {
+    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const isToday = today.getDate() === day && today.getMonth() === d.getMonth() && today.getFullYear() === d.getFullYear();
+    const hasEvent = state.todos.some(t => t.deadline === dateStr);
+    html += `<div class="calendar-day ${isToday ? 'today' : ''} ${hasEvent ? 'has-event' : ''}" onclick="selectCalendarDate('${dateStr}')">${day}</div>`;
+  }
+
+  grid.innerHTML = html;
+  renderCalendarTodos();
+}
+
+function changeMonth(delta) {
+  state.calendarDate = new Date(state.calendarDate.getFullYear(), state.calendarDate.getMonth() + delta, 1);
+  renderCalendar();
+}
+
+function selectCalendarDate(dateStr) {
+  document.querySelectorAll('.calendar-day').forEach(d => d.classList.remove('selected'));
+  event.target.classList.add('selected');
+  renderCalendarTodos(dateStr);
+}
+
+function renderCalendarTodos(dateStr) {
+  const list = document.getElementById('calendar-todo-list');
+  const todos = dateStr ? state.todos.filter(t => t.deadline === dateStr) : state.todos;
+  if (todos.length === 0) {
+    list.innerHTML = '<div class="empty-state"><p>' + (dateStr ? '当日无待办' : '暂无待办') + '</p></div>';
+    lucide.createIcons();
+    return;
+  }
+  list.innerHTML = todos.map((t, i) => {
+    const idx = state.todos.indexOf(t);
+    return renderTodoItem(t, idx, 'global');
+  }).join('');
+  lucide.createIcons();
+}
+
+function openMeetingDetail(id) {
+  state.currentMeetingId = id;
+  const meeting = state.meetings.find(m => m.id === id);
+  if (!meeting) return;
+
+  showView('meeting-detail-view');
+  document.getElementById('detail-title').textContent = meeting.title;
+  document.getElementById('detail-time').textContent = new Date(meeting.time).toLocaleString('zh-CN');
+  document.getElementById('detail-attendees').textContent = meeting.attendees || '未指定';
+  document.getElementById('detail-goal').innerHTML = meeting.agenda ? `<p>${meeting.agenda}</p>` : '<p style="color:var(--text-muted)">暂无议程描述</p>';
+
+  const filesCard = document.getElementById('detail-files-card');
+  if (meeting.files && meeting.files.length > 0) {
+    filesCard.style.display = 'block';
+    document.getElementById('detail-files').innerHTML = `<div class="file-list">${meeting.files.map(f => `<div class="file-item"><i data-lucide="file" width="14" height="14"></i><span class="file-item-name">${f}</span></div>`).join('')}</div>`;
+  } else {
+    filesCard.style.display = 'none';
+  }
+
+  renderAgenda(meeting);
+  renderMeetingTodos();
+  document.getElementById('post-result').style.display = meeting.summary ? 'block' : 'none';
+  if (meeting.summary) {
+    document.getElementById('detail-summary').innerHTML = generateSummaryHTML(meeting.summary);
+  }
+  lucide.createIcons();
+}
+
+function renderAgenda(meeting) {
+  const container = document.getElementById('detail-agenda');
+  const btn = document.getElementById('btn-generate-agenda');
+
+  if (meeting.generatedAgenda) {
+    btn.innerHTML = '<i data-lucide="sparkles" width="14" height="14"></i> 重新生成';
+    container.innerHTML = meeting.generatedAgenda.map((item, i) => `
+      <div class="agenda-item">
+        <div class="agenda-number">${i + 1}</div>
+        <div class="agenda-content">
+          <div class="agenda-title">${item.title}</div>
+          <div class="agenda-meta"><span><i data-lucide="clock" width="10" height="10"></i> ${item.duration}</span><span>${item.desc}</span></div>
+        </div>
+      </div>`).join('');
+  } else {
+    btn.innerHTML = '<i data-lucide="sparkles" width="14" height="14"></i> 生成议程';
+    container.innerHTML = '<div class="empty-state"><p>点击上方按钮生成智能议程</p></div>';
+  }
+  lucide.createIcons();
+}
+
+function renderMeetingTodos() {
+  const meeting = state.meetings.find(m => m.id === state.currentMeetingId);
+  const container = document.getElementById('detail-todos');
+  if (!meeting || !meeting.todos || meeting.todos.length === 0) {
+    container.innerHTML = '<div class="empty-state"><p>从会议内容中提取的待办会显示在这里</p></div>';
+    lucide.createIcons();
+    return;
+  }
+  container.innerHTML = meeting.todos.map((t, i) => renderTodoItem(t, i, 'meeting')).join('');
+  lucide.createIcons();
+}
+
+function generateSummaryHTML(summary) {
+  return `
+    <div class="summary-section">
+      <h4><i data-lucide="folder" width="12" height="12"></i> 主题领域</h4>
+      <ul class="summary-list">${summary.topics.map(t => `<li>${t}</li>`).join('')}</ul>
+    </div>
+    <div class="summary-section">
+      <h4><i data-lucide="message-square" width="12" height="12"></i> 讨论要点</h4>
+      <ul class="summary-list">${summary.keyPoints.map(p => `<li>${p}</li>`).join('')}</ul>
+    </div>
+    <div class="summary-section">
+      <h4><i data-lucide="check-circle" width="12" height="12"></i> 决策</h4>
+      <ul class="summary-list">${summary.decisions.map(d => `<li>${d}</li>`).join('')}</ul>
+    </div>`;
+}
+
+document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const group = btn.closest('.tab-group');
+    const parentId = btn.closest('.view')?.id || 'detail';
+    group.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    group.parentElement.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.getElementById(parentId + '-' + btn.dataset.tab) || document.getElementById(btn.dataset.tab)?.classList.add('active');
+  });
+});
+
+function setupUpload(zoneId, inputId, listId, filesArray) {
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  const list = document.getElementById(listId);
+
+  zone.addEventListener('click', () => input.click());
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); handleFiles(e.dataTransfer.files, filesArray, list); });
+  input.addEventListener('change', e => { handleFiles(e.target.files, filesArray, list); input.value = ''; });
+}
+
+function handleFiles(fileList, filesArray, listElement) {
+  Array.from(fileList).forEach(f => {
+    if (f.size <= 20 * 1024 * 1024) filesArray.push(f);
+    else showToast(`文件 ${f.name} 超过20MB`, 'error');
+  });
+  renderFileList(listElement, filesArray);
+}
+
+function renderFileList(listElement, filesArray) {
+  listElement.innerHTML = filesArray.map((f, i) => `
+    <div class="file-item">
+      <i data-lucide="file" width="14" height="14"></i>
+      <span class="file-item-name">${f.name}</span>
+      <button class="file-item-remove" onclick="removeFile(${i}, '${listElement.id}')"><i data-lucide="x" width="12" height="12"></i></button>
+    </div>`).join('');
+  lucide.createIcons();
+}
+
+function removeFile(index, listId) {
+  if (listId === 'create-file-list') state.createFiles.splice(index, 1);
+  else if (listId === 'post-file-list') state.postFiles.splice(index, 1);
+  renderFileList(document.getElementById(listId), listId === 'create-file-list' ? state.createFiles : state.postFiles);
+}
+
+setupUpload('create-upload-zone', 'create-upload-input', 'create-file-list', state.createFiles);
+setupUpload('post-upload-zone', 'post-upload-input', 'post-file-list', state.postFiles);
+
+function createMeeting() {
+  const title = document.getElementById('create-title').value.trim();
+  const time = document.getElementById('create-time').value;
+  const attendees = document.getElementById('create-attendees').value.trim();
+  const agenda = document.getElementById('create-agenda').value.trim();
+
+  if (!title) { showToast('请输入会议标题', 'error'); return; }
+  if (!time) { showToast('请选择会议时间', 'error'); return; }
+
+  const meeting = {
+    id: Date.now().toString(),
+    title,
+    time,
+    attendees,
+    agenda,
+    files: state.createFiles.map(f => f.name),
+    done: false,
+    createdAt: new Date().toISOString()
+  };
+
+  state.meetings.push(meeting);
+  state.createFiles = [];
+  document.getElementById('create-file-list').innerHTML = '';
+  document.getElementById('create-title').value = '';
+  document.getElementById('create-time').value = '';
+  document.getElementById('create-attendees').value = '';
+  document.getElementById('create-agenda').value = '';
+
+  saveState();
+  renderMeetingList();
+  showView('meetings-view');
+  showToast('会议已创建', 'success');
+}
+
+async function generateAgendaForMeeting() {
+  const meeting = state.meetings.find(m => m.id === state.currentMeetingId);
+  if (!meeting) return;
+
+  const btn = document.getElementById('btn-generate-agenda');
+  btn.disabled = true;
+  btn.innerHTML = '<i data-lucide="loader-2" width="14" height="14" class="animate-spin"></i> 生成中...';
+
+  await delay(1500);
+
+  const text = `${meeting.title} ${meeting.agenda || ''} ${meeting.attendees || ''}`;
+  const keywords = NLP.extractKeywords(text);
+  const topics = NLP.detectTopics(text);
+
+  meeting.generatedAgenda = [
+    { title: '开场与目标确认', duration: '5分钟', desc: '明确本次会议的核心目标和预期产出' },
+    { title: '背景与现状分享', duration: '10分钟', desc: '相关背景信息和当前进展' },
+    { title: '专题讨论', duration: '25分钟', desc: keywords.length > 0 ? `围绕「${keywords.slice(0, 3).join('」「')}」讨论` : `围绕${topics.slice(0, 2).join('、')}进行讨论` },
+    { title: '总结与行动计划', duration: '10分钟', desc: '明确下一步行动、责任人和时间节点' },
+    { title: 'Q&A', duration: '10分钟', desc: '自由讨论和补充' }
+  ];
+
+  saveState();
+  renderAgenda(meeting);
+  btn.disabled = false;
+  showToast('议程生成成功', 'success');
+}
+
+async function analyzeMeeting() {
+  const meeting = state.meetings.find(m => m.id === state.currentMeetingId);
+  if (!meeting) return;
+
+  const text = document.getElementById('post-text').value.trim();
+  if (!text && state.postFiles.length === 0) {
+    showToast('请上传文件或粘贴会议内容', 'error');
+    return;
+  }
+
+  const fullText = text || '这是一次产品规划和技术开发的会议，需要完成用户调研、技术方案确认、进度汇报等工作';
+
+  const thinkingEl = document.createElement('div');
+  thinkingEl.className = 'ai-thinking';
+  thinkingEl.innerHTML = '<div class="ai-dots"><div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div></div><span class="ai-text">正在分析会议内容...</span>';
+  document.getElementById('post-result').before(thinkingEl);
+
+  await delay(2000);
+
+  const analysis = smartAnalyze(fullText);
+  meeting.summary = analysis.summary;
+  meeting.todos = analysis.todos.map(t => ({ ...t, id: Date.now().toString() + Math.random(), completed: false }));
+  meeting.todos.forEach(t => {
+    state.todos.push({ ...t, source: meeting.title, createdAt: new Date().toISOString() });
+  });
+
+  thinkingEl.remove();
+  document.getElementById('post-result').style.display = 'block';
+  document.getElementById('detail-summary').innerHTML = generateSummaryHTML(meeting.summary);
+  renderMeetingTodos();
+  renderGlobalTodoList();
+  saveState();
+  showToast('分析完成', 'success');
+}
+
+function smartAnalyze(text) {
+  const keywords = NLP.extractKeywords(text, 15);
+  const names = NLP.extractNames(text);
+  const dates = NLP.extractDates(text);
+  const actionItems = NLP.extractActionItems(text);
+  const decisions = NLP.extractDecisions(text);
+  const topics = NLP.detectTopics(text);
+  const summarySentences = NLP.summarizeText(text);
+
+  return {
+    summary: { title: '会议摘要', topics, keyPoints: summarySentences, decisions, questions: [] },
+    todos: actionItems.length > 0 ? actionItems : [
+      { text: `完成${keywords[0] || '相关工作'}的分析报告`, verb: '分析', owner: names[0] || null, deadline: dates[0] || null, priority: 'medium' },
+      { text: '组织会议同步结论和进度', verb: '组织', owner: names[1] || null, deadline: dates[1] || null, priority: 'medium' },
+      { text: '更新相关文档和计划', verb: '更新', owner: names[2] || null, deadline: null, priority: 'low' }
+    ]
+  };
+}
+
+function addToCalendar() {
+  const meeting = state.meetings.find(m => m.id === state.currentMeetingId);
+  if (!meeting) return;
+
+  const start = new Date(meeting.time);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const fmt = d => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+
+  const ics = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nDTSTART:${fmt(start)}\nDTEND:${fmt(end)}\nSUMMARY:${meeting.title}\nDESCRIPTION:${meeting.agenda || ''}\nEND:VEVENT\nEND:VCALENDAR`;
+
+  const blob = new Blob([ics], { type: 'text/calendar' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${meeting.title}.ics`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('日历文件已下载', 'success');
+}
+
+function sendEmailReminder() {
+  const meeting = state.meetings.find(m => m.id === state.currentMeetingId);
+  if (!meeting) return;
+
+  const subject = `会议提醒：${meeting.title}`;
+  const body = `会议标题：${meeting.title}
+会议时间：${new Date(meeting.time).toLocaleString('zh-CN')}
+参会人员：${meeting.attendees || '未指定'}
+
+会议目标：
+${meeting.agenda || '暂无描述'}
+
+请点击确认出席。`;
+
+  window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+function copySummary() {
+  const meeting = state.meetings.find(m => m.id === state.currentMeetingId);
+  if (!meeting || !meeting.summary) return;
+
+  const text = `${meeting.title}\n\n主题：${meeting.summary.topics.join('、')}\n\n讨论要点：\n${meeting.summary.keyPoints.map(p => `- ${p}`).join('\n')}\n\n决策：\n${meeting.summary.decisions.map(d => `- ${d}`).join('\n')}`;
+  navigator.clipboard.writeText(text);
+  showToast('已复制到剪贴板', 'success');
+}
+
+function exportTodos() {
+  const meeting = state.meetings.find(m => m.id === state.currentMeetingId);
+  if (!meeting || !meeting.todos) return;
+
+  let md = `# ${meeting.title} - 待办清单\n\n`;
+  meeting.todos.forEach(t => {
+    const status = t.completed ? '[x]' : '[ ]';
+    md += `- ${status} ${t.text} (${t.owner || '未指定'} | ${t.deadline || '无期限'} | ${t.priority === 'high' ? '高' : t.priority === 'low' ? '低' : '中'}优先级)\n`;
+  });
+
+  const blob = new Blob([md], { type: 'text/markdown' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${meeting.title}-待办.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('已导出', 'success');
+}
+
+function openSettings() {
+  const html = `
+    <div style="text-align:center; padding: 20px;">
+      <i data-lucide="info" width="48" height="48" style="color:var(--primary);margin-bottom:16px;"></i>
+      <h3 style="margin-bottom:8px;">MeetingPilot</h3>
+      <p style="color:var(--text-secondary);font-size:13px;">智能会议助手 v1.0</p>
+    </div>
+    <div style="border-top:1px solid var(--border);padding-top:16px;">
+      <p style="font-size:13px;color:var(--text-secondary);line-height:1.6;">
+        基于本地存储的数据管理应用。<br>
+        所有数据仅保存在本设备上。
+      </p>
+      <button class="btn btn-primary" style="margin-top:16px;width:100%;" onclick="closeModal();generateSampleData();renderMeetingList();renderGlobalTodoList();showToast('示例数据已加载', 'success');"><i data-lucide="sparkles" width="14" height="14"></i> 加载示例数据</button>
+      <button class="btn btn-danger" style="margin-top:8px;width:100%;" onclick="clearAllData()"><i data-lucide="trash-2" width="14" height="14"></i> 清除所有数据</button>
+    </div>`;
+
+  openModal('设置', html, [{ text: '关闭', action: closeModal }]);
+}
+
+function clearAllData() {
+  if (confirm('确定要清除所有数据吗？此操作不可恢复。')) {
+    localStorage.removeItem('meetingpilot_state');
+    state.meetings = [];
+    state.todos = [];
+    saveState();
+    renderMeetingList();
+    renderGlobalTodoList();
+    closeModal();
+    showToast('数据已清除', 'success');
+  }
+}
+
+function openModal(title, bodyHTML, buttons = []) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = bodyHTML;
+  const footer = document.getElementById('modal-footer');
+  footer.innerHTML = '';
+  buttons.forEach(btn => {
+    const b = document.createElement('button');
+    b.className = btn.primary ? 'btn btn-primary' : 'btn btn-secondary';
+    b.textContent = btn.text;
+    b.onclick = btn.action;
+    footer.appendChild(b);
+  });
+  document.getElementById('modal-overlay').classList.remove('hidden');
+  lucide.createIcons();
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.add('hidden');
+}
+
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle' : 'info'}" width="16" height="16"></i><span>${message}</span>`;
+  container.appendChild(toast);
+  lucide.createIcons();
+  setTimeout(() => { toast.style.animation = 'slideIn 250ms ease-out reverse'; setTimeout(() => toast.remove(), 250); }, 3000);
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function generateSampleData() {
+  const now = new Date();
+  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const twoDaysAgo = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
+  const formatDT = d => d.toISOString().slice(0, 16);
+  const formatD = d => d.toISOString().split('T')[0];
+
+  state.meetings = [
+    {
+      id: '1',
+      title: 'Q2 产品规划评审',
+      time: formatDT(tomorrow),
+      attendees: '张明、李华、王芳、刘强',
+      agenda: '讨论Q2产品路线图，确定核心功能优先级，评估技术实现方案',
+      files: ['产品路线图v2.1.pdf', '竞品分析报告.docx'],
+      done: false,
+      createdAt: now.toISOString(),
+      generatedAgenda: [
+        { title: '开场与目标确认', duration: '5分钟', desc: '明确Q2核心目标和评审重点' },
+        { title: '产品路线图回顾', duration: '15分钟', desc: '展示Q2规划草案，讨论功能优先级' },
+        { title: '技术方案讨论', duration: '20分钟', desc: '评估关键功能的技术可行性和工作量' },
+        { title: '资源与排期确认', duration: '10分钟', desc: '确认开发资源和时间节点' },
+        { title: '总结与行动项', duration: '10分钟', desc: '明确下一步行动' }
+      ]
+    },
+    {
+      id: '2',
+      title: '用户调研汇报会',
+      time: formatDT(nextWeek),
+      attendees: '李华、陈静、周伟',
+      agenda: '总结本月用户调研结果，讨论用户反馈的产品改进建议',
+      files: ['用户调研报告.pdf'],
+      done: false,
+      createdAt: now.toISOString(),
+      generatedAgenda: [
+        { title: '调研方法说明', duration: '5分钟', desc: '简述调研背景和方法' },
+        { title: '核心发现分享', duration: '15分钟', desc: '展示主要调研结论' },
+        { title: '用户反馈讨论', duration: '20分钟', desc: '讨论用户关注的功能和痛点' },
+        { title: '改进建议评审', duration: '15分钟', desc: '评估改进方案优先级' }
+      ]
+    },
+    {
+      id: '3',
+      title: '技术方案评审 - 推荐系统重构',
+      time: formatDT(twoDaysAgo),
+      attendees: '王芳、张明、架构师赵工',
+      agenda: '评审推荐系统重构方案，确认技术选型和实现计划',
+      files: ['推荐系统重构方案.pptx'],
+      done: true,
+      createdAt: new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+      summary: {
+        title: '会议摘要',
+        topics: ['技术开发', '项目管理'],
+        keyPoints: ['确定采用协同过滤+深度学习混合方案', '预计重构周期为6周', '需要增加一名算法工程师'],
+        decisions: ['采用混合推荐方案', '下周一前完成详细设计文档', '招聘一名算法工程师'],
+        questions: []
+      },
+      todos: [
+        { id: 't1', text: '完成详细技术设计文档', verb: '编写', owner: '王芳', deadline: formatD(new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000)), priority: 'high', completed: true },
+        { id: 't2', text: '联系猎头启动算法工程师招聘', verb: '跟进', owner: '张明', deadline: formatD(nextWeek), priority: 'high', completed: false },
+        { id: 't3', text: '搭建开发环境', verb: '准备', owner: '王芳', deadline: formatD(new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000)), priority: 'medium', completed: false }
+      ]
+    },
+    {
+      id: '4',
+      title: '周产品同步会',
+      time: formatDT(yesterday),
+      attendees: '张明、李华、王芳',
+      agenda: '同步上周工作进展，讨论当前遇到的问题和解决方案',
+      files: [],
+      done: true,
+      createdAt: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+      summary: {
+        title: '会议摘要',
+        topics: ['项目管理', '团队协作'],
+        keyPoints: ['上周完成了用户反馈系统的开发', '支付模块发现一个bug需要紧急修复', '下周开始开发推荐系统模块'],
+        decisions: ['本周优先修复支付bug', '推荐系统开发计划推迟1周'],
+        questions: ['支付bug影响范围评估中']
+      },
+      todos: [
+        { id: 't4', text: '修复支付模块bug', verb: '修复', owner: '王芳', deadline: formatD(new Date(now.getTime() + 1 * 24 * 60 * 60 * 1000)), priority: 'high', completed: false },
+        { id: 't5', text: '评估支付bug影响范围', verb: '评估', owner: '张明', deadline: formatD(tomorrow), priority: 'high', completed: false },
+        { id: 't6', text: '更新项目进度文档', verb: '更新', owner: '李华', deadline: formatD(nextWeek), priority: 'low', completed: false }
+      ]
+    }
+  ];
+
+  state.todos = [
+    { id: 't1', text: '完成详细技术设计文档', verb: '编写', owner: '王芳', deadline: formatD(new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000)), priority: 'high', completed: true, source: '技术方案评审 - 推荐系统重构', createdAt: now.toISOString() },
+    { id: 't2', text: '联系猎头启动算法工程师招聘', verb: '跟进', owner: '张明', deadline: formatD(nextWeek), priority: 'high', completed: false, source: '技术方案评审 - 推荐系统重构', createdAt: now.toISOString() },
+    { id: 't3', text: '搭建开发环境', verb: '准备', owner: '王芳', deadline: formatD(new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000)), priority: 'medium', completed: false, source: '技术方案评审 - 推荐系统重构', createdAt: now.toISOString() },
+    { id: 't4', text: '修复支付模块bug', verb: '修复', owner: '王芳', deadline: formatD(new Date(now.getTime() + 1 * 24 * 60 * 60 * 1000)), priority: 'high', completed: false, source: '周产品同步会', createdAt: now.toISOString() },
+    { id: 't5', text: '评估支付bug影响范围', verb: '评估', owner: '张明', deadline: formatD(tomorrow), priority: 'high', completed: false, source: '周产品同步会', createdAt: now.toISOString() },
+    { id: 't6', text: '更新项目进度文档', verb: '更新', owner: '李华', deadline: formatD(nextWeek), priority: 'low', completed: false, source: '周产品同步会', createdAt: now.toISOString() },
+    { id: 't7', text: '准备Q2产品评审 PPT', verb: '准备', owner: '张明', deadline: formatD(tomorrow), priority: 'high', completed: false, source: 'Q2 产品规划评审', createdAt: now.toISOString() },
+    { id: 't8', text: '同步竞品分析给研发团队', verb: '同步', owner: '李华', deadline: formatD(tomorrow), priority: 'medium', completed: false, source: 'Q2 产品规划评审', createdAt: now.toISOString() },
+    { id: 't9', text: '完成用户调研报告整理', verb: '整理', owner: '陈静', deadline: formatD(nextWeek), priority: 'medium', completed: false, source: '用户调研汇报会', createdAt: now.toISOString() },
+    { id: 't10', text: '购买办公用品', verb: '购买', owner: null, deadline: formatD(new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000)), priority: 'low', completed: false, source: '手动添加', createdAt: now.toISOString() }
+  ];
+
+  saveState();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadState();
+  renderMeetingList();
+  renderGlobalTodoList();
+  generateSampleData();
+  renderMeetingList();
+  renderGlobalTodoList();
+  showToast('示例数据已加载', 'success');
+});
+</script>
+</body>
+</html>
